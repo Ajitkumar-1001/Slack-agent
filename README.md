@@ -37,7 +37,7 @@ system until a person clicks **Approve**.
 | Audit trail | Implemented | Proposals, approval decisions, per-action logs (with idempotency keys) and created artifacts live in Postgres. |
 | Health check | Implemented | `GET /health` → `{"status": "ok", "db": "ok" \| "unreachable"}`, always HTTP 200. |
 | Docker | Implemented | Backend image plus a local-dev `docker-compose.yml` with Postgres. |
-| CI / pre-commit hooks | Not set up | No CI workflow or pre-commit config is committed yet. Run the checks below by hand. |
+| CI / pre-commit hooks | CI set up; pre-commit hooks not set up | GitHub Actions runs `ruff check`, `mypy`, and `pytest` on pull requests and on pushes to `main`. Pre-commit hooks are not set up. |
 
 ### Safety guarantees (enforced in code, covered by tests)
 
@@ -195,6 +195,7 @@ uv run mypy .
 uv run pytest -q
 ```
 
+CI runs the `ruff check`, `mypy`, and `pytest` commands (not `ruff format --check`).
 The suite needs no network, no Slack workspace and no Postgres. Tests use in-memory SQLite and
 injected fakes for every external call.
 
