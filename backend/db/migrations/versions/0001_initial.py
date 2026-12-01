@@ -5,6 +5,7 @@ Revises:
 Create Date: 2026-07-05
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
@@ -53,13 +54,28 @@ def upgrade() -> None:
         ),
         sa.Column("plan_json", sa.JSON(), nullable=False),
         sa.Column("risk_json", sa.JSON(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
     op.create_table(
         "approval_decisions",
         sa.Column("id", sa.Uuid(), primary_key=True),
-        sa.Column("proposal_id", sa.Uuid(), sa.ForeignKey("project_proposals.id"), nullable=False),
+        sa.Column(
+            "proposal_id",
+            sa.Uuid(),
+            sa.ForeignKey("project_proposals.id"),
+            nullable=False,
+        ),
         sa.Column(
             "decision",
             sa.Enum(*APPROVAL_DECISION, name="approvaldecisiontype", native_enum=False),
@@ -67,12 +83,22 @@ def upgrade() -> None:
         ),
         sa.Column("decided_by_user_id", sa.String(), nullable=False),
         sa.Column("decision_notes", sa.String(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
     op.create_table(
         "action_logs",
         sa.Column("id", sa.Uuid(), primary_key=True),
-        sa.Column("proposal_id", sa.Uuid(), sa.ForeignKey("project_proposals.id"), nullable=False),
+        sa.Column(
+            "proposal_id",
+            sa.Uuid(),
+            sa.ForeignKey("project_proposals.id"),
+            nullable=False,
+        ),
         sa.Column("action_type", sa.String(), nullable=False),
         sa.Column("target_system", sa.String(), nullable=False),
         sa.Column("idempotency_key", sa.String(), nullable=False),
@@ -84,21 +110,43 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("error_message", sa.String(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.UniqueConstraint("idempotency_key", name="uq_action_logs_idempotency_key"),
     )
     op.create_table(
         "external_artifacts",
         sa.Column("id", sa.Uuid(), primary_key=True),
-        sa.Column("proposal_id", sa.Uuid(), sa.ForeignKey("project_proposals.id"), nullable=False),
-        sa.Column("action_log_id", sa.Uuid(), sa.ForeignKey("action_logs.id"), nullable=False),
+        sa.Column(
+            "proposal_id",
+            sa.Uuid(),
+            sa.ForeignKey("project_proposals.id"),
+            nullable=False,
+        ),
+        sa.Column(
+            "action_log_id", sa.Uuid(), sa.ForeignKey("action_logs.id"), nullable=False
+        ),
         sa.Column("system", sa.String(), nullable=False),
         sa.Column("artifact_type", sa.String(), nullable=False),
         sa.Column("external_id", sa.String(), nullable=False),
         sa.Column("external_url", sa.String(), nullable=False),
         sa.Column("title", sa.String(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
 
 

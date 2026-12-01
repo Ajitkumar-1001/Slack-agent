@@ -4,6 +4,7 @@ The idempotency orchestration (`create_issue_idempotent`) is pure over three inj
 callables so it is fully testable offline; the real GitHub REST calls are the defaults used
 in production.
 """
+
 import hashlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -43,7 +44,11 @@ def compute_idempotency_key(proposal_id: str, task: Task, target_system: str) ->
 def build_issue_payload(task: Task) -> dict:
     body_lines = [task.description, "", "## Acceptance criteria"]
     body_lines += [f"- {c}" for c in task.acceptance_criteria] or ["- (none specified)"]
-    return {"title": task.title, "body": "\n".join(body_lines), "labels": list(_REQUIRED_LABELS)}
+    return {
+        "title": task.title,
+        "body": "\n".join(body_lines),
+        "labels": list(_REQUIRED_LABELS),
+    }
 
 
 async def create_issue_idempotent(
@@ -68,7 +73,11 @@ async def create_issue_idempotent(
     if remote is not None:
         return IssueOutcome(ActionLogStatus.SKIPPED_DUPLICATE, remote[0], remote[1])
 
-    marked = {**payload, "body": payload.get("body", "") + f"\n\n<!-- flowpilot-key:{idempotency_key} -->"}
+    marked = {
+        **payload,
+        "body": payload.get("body", "")
+        + f"\n\n<!-- flowpilot-key:{idempotency_key} -->",
+    }
     external_id, external_url = await create_remote(marked)
     return IssueOutcome(ActionLogStatus.SUCCEEDED, external_id, external_url)
 

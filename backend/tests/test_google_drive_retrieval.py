@@ -15,6 +15,7 @@ Interface imposed on T009:
   calls ``GET https://www.googleapis.com/drive/v3/files`` via ``httpx.AsyncClient(timeout=10)`` with
   ``params={"q": ..., "pageSize": 5}`` (research.md Decision 8; FR-302, FR-304a).
 """
+
 import pytest
 
 
@@ -22,7 +23,9 @@ import pytest
 
 
 @pytest.mark.asyncio
-async def test_returns_drive_mode_with_documents_when_search_and_export_succeed(monkeypatch):
+async def test_returns_drive_mode_with_documents_when_search_and_export_succeed(
+    monkeypatch,
+):
     import tools.google_drive as gd
 
     async def fake_token():
@@ -31,8 +34,16 @@ async def test_returns_drive_mode_with_documents_when_search_and_export_succeed(
     async def fake_search(*, query, folder_scope, token):
         assert token == "tok"
         return [
-            {"id": "doc1", "mimeType": "application/vnd.google-apps.document", "name": "Spec"},
-            {"id": "sheet1", "mimeType": "application/vnd.google-apps.spreadsheet", "name": "Plan"},
+            {
+                "id": "doc1",
+                "mimeType": "application/vnd.google-apps.document",
+                "name": "Spec",
+            },
+            {
+                "id": "sheet1",
+                "mimeType": "application/vnd.google-apps.spreadsheet",
+                "name": "Plan",
+            },
         ]
 
     async def fake_export(*, file_id, mime_type, token):
@@ -57,8 +68,16 @@ async def test_single_file_export_failure_is_skipped_others_still_returned(monke
 
     async def fake_search(*, query, folder_scope, token):
         return [
-            {"id": "bad", "mimeType": "application/vnd.google-apps.document", "name": "TooBig"},
-            {"id": "good", "mimeType": "application/vnd.google-apps.document", "name": "Fine"},
+            {
+                "id": "bad",
+                "mimeType": "application/vnd.google-apps.document",
+                "name": "TooBig",
+            },
+            {
+                "id": "good",
+                "mimeType": "application/vnd.google-apps.document",
+                "name": "Fine",
+            },
         ]
 
     async def fake_export(*, file_id, mime_type, token):
@@ -96,7 +115,9 @@ async def test_returns_unavailable_and_never_raises_when_search_fails(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_returns_unavailable_and_never_raises_when_token_exchange_fails(monkeypatch):
+async def test_returns_unavailable_and_never_raises_when_token_exchange_fails(
+    monkeypatch,
+):
     import tools.google_drive as gd
 
     async def fake_token():

@@ -11,7 +11,9 @@ from db.session import Base
 def _str_enum(enum_cls: type[Enum]) -> SAEnum:
     """Store the enum's string *values* (e.g. "proposal_created") as VARCHAR + CHECK,
     per data-model.md — not the member names, and not a native Postgres ENUM type."""
-    return SAEnum(enum_cls, native_enum=False, values_callable=lambda e: [m.value for m in e])
+    return SAEnum(
+        enum_cls, native_enum=False, values_callable=lambda e: [m.value for m in e]
+    )
 
 
 class ProposalStatus(str, Enum):
@@ -55,7 +57,9 @@ class ProjectProposal(Base):
     )
     plan_json: Mapped[dict] = mapped_column(JSON)
     risk_json: Mapped[dict] = mapped_column(JSON)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -66,10 +70,14 @@ class ApprovalDecision(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     proposal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("project_proposals.id"))
-    decision: Mapped[ApprovalDecisionType] = mapped_column(_str_enum(ApprovalDecisionType))
+    decision: Mapped[ApprovalDecisionType] = mapped_column(
+        _str_enum(ApprovalDecisionType)
+    )
     decided_by_user_id: Mapped[str]
     decision_notes: Mapped[str | None]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class ActionLog(Base):
@@ -86,7 +94,9 @@ class ActionLog(Base):
         _str_enum(ActionLogStatus), default=ActionLogStatus.PROPOSED
     )
     error_message: Mapped[str | None]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -103,4 +113,6 @@ class ExternalArtifact(Base):
     external_id: Mapped[str]
     external_url: Mapped[str]
     title: Mapped[str]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

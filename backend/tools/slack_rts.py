@@ -3,6 +3,7 @@
 No other module retrieves Slack context. Retrieved context is used for the active plan
 then discarded — never persisted or indexed.
 """
+
 import asyncio
 from typing import Literal
 

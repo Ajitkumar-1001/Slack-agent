@@ -42,4 +42,6 @@ async def generate_plan(*, query: str, context: list[str]) -> ProjectPlan:
         except ValidationError as exc:
             last_error = exc
             log.warning("plan_validation_failed", attempt=attempt + 1)
-    raise PlanGenerationError("ProjectPlan validation failed after retry") from last_error
+    raise PlanGenerationError(
+        "ProjectPlan validation failed after retry"
+    ) from last_error

@@ -6,6 +6,7 @@ difference: the idempotency marker is attached as a label (Jira descriptions are
 Document Format, not plain markdown, and free-text ADF search is index-lag-prone — a label gives
 an exact-match JQL lookup instead; research.md Decision 4).
 """
+
 from agents.schemas import Task
 from app.config import settings
 from db.models import ActionLogStatus
@@ -62,7 +63,10 @@ async def create_ticket_idempotent(
     fields = payload.get("fields", {})
     marked = {
         **payload,
-        "fields": {**fields, "labels": [*fields.get("labels", []), _marker_label(idempotency_key)]},
+        "fields": {
+            **fields,
+            "labels": [*fields.get("labels", []), _marker_label(idempotency_key)],
+        },
     }
     external_id, external_url = await create_remote(marked)
     return IssueOutcome(ActionLogStatus.SUCCEEDED, external_id, external_url)

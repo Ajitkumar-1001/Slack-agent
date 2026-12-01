@@ -8,6 +8,7 @@ Interface imposed on T023:
   ``value`` containing the ``proposal_id``. The proposed-actions text is derived from the
   plan's task count and the selected target system / Notion toggle (FR-009), not passed in.
 """
+
 import json
 
 import pytest
@@ -21,7 +22,9 @@ def _proposed_actions_text(blocks):
     )
 
 
-def test_approval_card_identical_regardless_of_drive_tagged_evidence_summary(valid_plan_dict):
+def test_approval_card_identical_regardless_of_drive_tagged_evidence_summary(
+    valid_plan_dict,
+):
     """T017 [US3] — non-interference regression (AC-305).
 
     render_approval_card never references evidence_summary — a Drive-grounded proposal's card
@@ -74,7 +77,9 @@ def test_approval_card_has_required_fields_and_action_ids(valid_plan_dict):
     assert "prop-123" in text
 
 
-def test_approval_card_includes_target_system_selector_and_encodes_approve_value(valid_plan_dict):
+def test_approval_card_includes_target_system_selector_and_encodes_approve_value(
+    valid_plan_dict,
+):
     """T007 [US1] — target-system selector (FR-101; contracts/block-kit.md).
 
     RED until T010 extends render_approval_card with the GitHub/Jira/Both static_select and
@@ -91,9 +96,13 @@ def test_approval_card_includes_target_system_selector_and_encodes_approve_value
         proposal_id="prop-123", plan=plan, target_system="jira"
     )
 
-    elements = [el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])]
+    elements = [
+        el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])
+    ]
 
-    select = next(el for el in elements if el.get("action_id") == "select_target_system")
+    select = next(
+        el for el in elements if el.get("action_id") == "select_target_system"
+    )
     assert select["type"] == "static_select"
     assert {opt["value"] for opt in select["options"]} == {"github", "jira", "both"}
     assert select["initial_option"]["value"] == "jira"
@@ -120,8 +129,12 @@ def test_approval_card_defaults_target_system_selector_to_github(valid_plan_dict
     plan = ProjectPlan(**valid_plan_dict)
     blocks = render_approval_card(proposal_id="prop-1", plan=plan)
 
-    elements = [el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])]
-    select = next(el for el in elements if el.get("action_id") == "select_target_system")
+    elements = [
+        el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])
+    ]
+    select = next(
+        el for el in elements if el.get("action_id") == "select_target_system"
+    )
     assert select["initial_option"]["value"] == "github"
 
     approve = next(el for el in elements if el.get("action_id") == "approve_plan")
@@ -146,18 +159,26 @@ def test_approval_card_includes_checked_notion_checkbox_and_encodes_flag_in_appr
     blocks = render_approval_card(
         proposal_id="prop-123", plan=plan, notion_enabled=True
     )
-    elements = [el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])]
+    elements = [
+        el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])
+    ]
 
-    checkbox = next(el for el in elements if el.get("action_id") == "select_notion_brief")
+    checkbox = next(
+        el for el in elements if el.get("action_id") == "select_notion_brief"
+    )
     assert checkbox["type"] == "checkboxes"
     assert len(checkbox["options"]) == 1
-    assert [opt["value"] for opt in checkbox["initial_options"]] == [checkbox["options"][0]["value"]]
+    assert [opt["value"] for opt in checkbox["initial_options"]] == [
+        checkbox["options"][0]["value"]
+    ]
 
     approve = next(el for el in elements if el.get("action_id") == "approve_plan")
     assert approve["value"] == "prop-123|github|true"
 
 
-def test_approval_card_omits_initial_options_when_notion_checkbox_unchecked(monkeypatch, valid_plan_dict):
+def test_approval_card_omits_initial_options_when_notion_checkbox_unchecked(
+    monkeypatch, valid_plan_dict
+):
     """T005 [US1] — Notion brief toggle, unchecked case: ``initial_options`` must be omitted
     entirely (an empty list is invalid per the Slack API), and the Approve value's third
     segment reflects the unchecked state."""
@@ -171,16 +192,22 @@ def test_approval_card_omits_initial_options_when_notion_checkbox_unchecked(monk
     blocks = render_approval_card(
         proposal_id="prop-123", plan=plan, notion_enabled=False
     )
-    elements = [el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])]
+    elements = [
+        el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])
+    ]
 
-    checkbox = next(el for el in elements if el.get("action_id") == "select_notion_brief")
+    checkbox = next(
+        el for el in elements if el.get("action_id") == "select_notion_brief"
+    )
     assert "initial_options" not in checkbox
 
     approve = next(el for el in elements if el.get("action_id") == "approve_plan")
     assert approve["value"] == "prop-123|github|false"
 
 
-def test_approval_card_omits_notion_checkbox_entirely_when_unconfigured(monkeypatch, valid_plan_dict):
+def test_approval_card_omits_notion_checkbox_entirely_when_unconfigured(
+    monkeypatch, valid_plan_dict
+):
     """T018 [US3] — toggle-hidden-when-unconfigured test (FR-201; contracts/block-kit.md).
 
     When settings.notion_api_key is unset, the Notion checkboxes block must be omitted
@@ -197,7 +224,9 @@ def test_approval_card_omits_notion_checkbox_entirely_when_unconfigured(monkeypa
 
     plan = ProjectPlan(**valid_plan_dict)
     blocks = render_approval_card(proposal_id="prop-123", plan=plan)
-    elements = [el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])]
+    elements = [
+        el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])
+    ]
 
     assert not any(el.get("action_id") == "select_notion_brief" for el in elements)
 
@@ -227,7 +256,9 @@ def test_approval_card_never_encodes_notion_true_when_unconfigured_even_if_enabl
     blocks = render_approval_card(
         proposal_id="prop-123", plan=plan, notion_enabled=True
     )
-    elements = [el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])]
+    elements = [
+        el for b in blocks if b.get("type") == "actions" for el in b.get("elements", [])
+    ]
 
     assert not any(el.get("action_id") == "select_notion_brief" for el in elements)
 
@@ -359,7 +390,9 @@ def test_stakeholder_summary_includes_links_risks_and_partial_breakdown():
 
     blocks = render_stakeholder_summary(
         project_name="Onboarding Redesign",
-        created_by_system={"github": [("Build wireframes", "https://github.com/x/y/issues/1")]},
+        created_by_system={
+            "github": [("Build wireframes", "https://github.com/x/y/issues/1")]
+        },
         failed_by_system={"github": ["Set up CI"]},
         open_risks=["No owner (high)"],
         next_steps="Retry the failed task after assigning an owner.",
@@ -375,7 +408,9 @@ def test_stakeholder_summary_includes_links_risks_and_partial_breakdown():
 
 
 def _section_texts(blocks):
-    return [b["text"]["text"] for b in blocks if b.get("type") == "section" and "text" in b]
+    return [
+        b["text"]["text"] for b in blocks if b.get("type") == "section" and "text" in b
+    ]
 
 
 def test_stakeholder_summary_groups_created_by_system():
@@ -390,7 +425,9 @@ def test_stakeholder_summary_groups_created_by_system():
         project_name="Onboarding Redesign",
         created_by_system={
             "github": [("Build wireframes", "https://github.com/x/y/issues/1")],
-            "jira": [("Build wireframes", "https://example.atlassian.net/browse/PROJ-1")],
+            "jira": [
+                ("Build wireframes", "https://example.atlassian.net/browse/PROJ-1")
+            ],
         },
         failed_by_system={"github": [], "jira": []},
         open_risks=[],
@@ -425,7 +462,9 @@ def test_stakeholder_summary_renders_per_system_partial_failure_breakdown():
                 ("Build wireframes", "https://github.com/x/y/issues/1"),
                 ("Write copy", "https://github.com/x/y/issues/2"),
             ],
-            "jira": [("Build wireframes", "https://example.atlassian.net/browse/PROJ-1")],
+            "jira": [
+                ("Build wireframes", "https://example.atlassian.net/browse/PROJ-1")
+            ],
         },
         failed_by_system={"github": [], "jira": ["Write copy"]},
         open_risks=[],
@@ -436,7 +475,9 @@ def test_stakeholder_summary_renders_per_system_partial_failure_breakdown():
     github_lines = [t for t in texts if "*GitHub:*" in t]
     jira_lines = [t for t in texts if "*Jira:*" in t]
     assert github_lines and jira_lines
-    assert "Write copy" in "\n".join(texts)  # the failed task surfaces in jira's breakdown
+    assert "Write copy" in "\n".join(
+        texts
+    )  # the failed task surfaces in jira's breakdown
 
     # a genuine per-system breakdown: github (all succeeded) and jira (one failure) must be
     # independently visible, not collapsed into one aggregate pass/fail line for the run
@@ -457,7 +498,9 @@ def test_stakeholder_summary_renders_notion_generated_line_for_succeeded_or_skip
         outcome = IssueOutcome(status, "page-1", "https://notion.so/page-1")
         blocks = render_stakeholder_summary(
             project_name="Onboarding Redesign",
-            created_by_system={"github": [("Build wireframes", "https://github.com/x/y/issues/1")]},
+            created_by_system={
+                "github": [("Build wireframes", "https://github.com/x/y/issues/1")]
+            },
             failed_by_system={"github": []},
             open_risks=[],
             next_steps="Track the created issues to completion.",
@@ -482,7 +525,9 @@ def test_stakeholder_summary_renders_notion_failed_line_explicitly():
     outcome = IssueOutcome(ActionLogStatus.FAILED, None, None, "Notion 500")
     blocks = render_stakeholder_summary(
         project_name="Onboarding Redesign",
-        created_by_system={"github": [("Build wireframes", "https://github.com/x/y/issues/1")]},
+        created_by_system={
+            "github": [("Build wireframes", "https://github.com/x/y/issues/1")]
+        },
         failed_by_system={"github": []},
         open_risks=[],
         next_steps="Track the created issues to completion.",
@@ -504,14 +549,17 @@ def test_stakeholder_summary_renders_no_notion_line_when_outcome_is_none():
 
     kwargs = dict(
         project_name="Onboarding Redesign",
-        created_by_system={"github": [("Build wireframes", "https://github.com/x/y/issues/1")]},
+        created_by_system={
+            "github": [("Build wireframes", "https://github.com/x/y/issues/1")]
+        },
         failed_by_system={"github": []},
         open_risks=[],
         next_steps="Track the created issues to completion.",
     )
     blocks_without_param = render_stakeholder_summary(**kwargs)
-    blocks_with_explicit_none = render_stakeholder_summary(**kwargs, notion_outcome=None)
+    blocks_with_explicit_none = render_stakeholder_summary(
+        **kwargs, notion_outcome=None
+    )
 
     assert blocks_without_param == blocks_with_explicit_none
     assert "Notion" not in json.dumps(blocks_without_param)
-

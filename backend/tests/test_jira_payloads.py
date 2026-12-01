@@ -30,7 +30,9 @@ def test_ticket_payload_has_required_fields_and_labels(monkeypatch):
 
     assert fields["summary"] == "Build wireframes"
     assert "Three onboarding screens" in fields["description"]  # description
-    assert "3 screens reviewed" in fields["description"]  # acceptance criteria in description
+    assert (
+        "3 screens reviewed" in fields["description"]
+    )  # acceptance criteria in description
     assert "a11y checked" in fields["description"]
     assert fields["issuetype"] == {"name": "Task"}
     assert fields["project"] == {"key": "PROJ"}
@@ -46,7 +48,14 @@ def test_priority_mapping_covers_all_task_priorities():
     expected = {"low": "Low", "medium": "Medium", "high": "High"}
     for task_priority, jira_priority in expected.items():
         task = Task(
-            title="T", description="d", milestone=None, suggested_owner=None,
-            priority=task_priority, acceptance_criteria=[], dependencies=[],
+            title="T",
+            description="d",
+            milestone=None,
+            suggested_owner=None,
+            priority=task_priority,
+            acceptance_criteria=[],
+            dependencies=[],
         )
-        assert build_ticket_payload(task)["fields"]["priority"] == {"name": jira_priority}
+        assert build_ticket_payload(task)["fields"]["priority"] == {
+            "name": jira_priority
+        }

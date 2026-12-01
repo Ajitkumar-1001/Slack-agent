@@ -4,6 +4,7 @@ US2: Approve -> approve + execute + stakeholder summary.
 US3: Reject / Edit Plan, plus the decision-lock "already decided" ephemeral notice
 (FR-011, FR-012, FR-021). Handlers stay thin — decisions and the lock live in workflows/approve_plan.py.
 """
+
 from typing import Any
 
 import structlog
@@ -47,7 +48,9 @@ async def _notify_not_allowed(
     )
 
 
-async def _notify_already_decided(respond: Any, exc: DecisionLockedError, attempted: str) -> None:
+async def _notify_already_decided(
+    respond: Any, exc: DecisionLockedError, attempted: str
+) -> None:
     """FR-021: an ignored late/duplicate action — ephemeral to the clicker, no artifact, no audit
     row. Recorded via structured logging only (per the 2026-07-05 clarification)."""
     log.info(
@@ -63,7 +66,9 @@ async def _notify_already_decided(respond: Any, exc: DecisionLockedError, attemp
 
 
 @bolt_app.action("select_target_system")
-async def handle_select_target_system(ack: Any, body: dict, action: dict, respond: Any) -> None:
+async def handle_select_target_system(
+    ack: Any, body: dict, action: dict, respond: Any
+) -> None:
     """FR-101: swaps the target-system choice on the approval card in place (`chat.update`) --
     no DB write, no ApprovalDecision (research.md Decision 1). The Approve button's value is
     the only place the choice is carried; the proposed-actions text is then re-derived from it.
@@ -80,7 +85,9 @@ async def handle_select_target_system(ack: Any, body: dict, action: dict, respon
                     opt for opt in element["options"] if opt["value"] == target_system
                 )
             elif element.get("action_id") == "approve_plan":
-                proposal_id, _old_target_system, notion_flag = element["value"].split("|", 2)
+                proposal_id, _old_target_system, notion_flag = element["value"].split(
+                    "|", 2
+                )
                 element["value"] = f"{proposal_id}|{target_system}|{notion_flag}"
 
     refresh_proposed_actions(blocks)
@@ -88,7 +95,9 @@ async def handle_select_target_system(ack: Any, body: dict, action: dict, respon
 
 
 @bolt_app.action("select_notion_brief")
-async def handle_select_notion_brief(ack: Any, body: dict, action: dict, respond: Any) -> None:
+async def handle_select_notion_brief(
+    ack: Any, body: dict, action: dict, respond: Any
+) -> None:
     """FR-201: toggles the Notion-brief checkbox on the approval card in place (`chat.update`) --
     no DB write, no ApprovalDecision, mirroring select_target_system exactly (research.md
     Decision 1). Approve's value is the only place the choice is carried."""
@@ -105,7 +114,9 @@ async def handle_select_notion_brief(ack: Any, body: dict, action: dict, respond
                 else:
                     element.pop("initial_options", None)
             elif element.get("action_id") == "approve_plan":
-                proposal_id, target_system, _old_notion_flag = element["value"].split("|", 2)
+                proposal_id, target_system, _old_notion_flag = element["value"].split(
+                    "|", 2
+                )
                 element["value"] = f"{proposal_id}|{target_system}|{notion_flag}"
 
     refresh_proposed_actions(blocks)
@@ -113,7 +124,9 @@ async def handle_select_notion_brief(ack: Any, body: dict, action: dict, respond
 
 
 @bolt_app.action("approve_plan")
-async def handle_approve(ack: Any, body: dict, action: dict, respond: Any, say: Any) -> None:
+async def handle_approve(
+    ack: Any, body: dict, action: dict, respond: Any, say: Any
+) -> None:
     await ack()
     proposal_id, target_system, notion_flag = action["value"].split("|", 2)
     notion_enabled = notion_flag == "true"
@@ -122,7 +135,9 @@ async def handle_approve(ack: Any, body: dict, action: dict, respond: Any, say: 
     async with async_session_factory() as session:
         # persist the approval decision (Constitution X), then perform the idempotent writes
         try:
-            proposal = await approve_plan(session=session, proposal_id=proposal_id, user_id=user_id)
+            proposal = await approve_plan(
+                session=session, proposal_id=proposal_id, user_id=user_id
+            )
         except NotAuthorizedError as exc:
             await _notify_not_allowed(respond, exc, "approve")
             return
@@ -130,7 +145,9 @@ async def handle_approve(ack: Any, body: dict, action: dict, respond: Any, say: 
             await _notify_already_decided(respond, exc, "approve")
             return
         outcomes, notion_outcome = await execute_plan(
-            session=session, proposal=proposal, target_systems=[target_system],
+            session=session,
+            proposal=proposal,
+            target_systems=[target_system],
             notion_enabled=notion_enabled,
         )
         plan = ProjectPlan(**proposal.plan_json)
@@ -140,8 +157,13 @@ async def handle_approve(ack: Any, body: dict, action: dict, respond: Any, say: 
     created_by_system: dict[str, list[tuple[str, str]]] = {}
     failed_by_system: dict[str, list[str]] = {}
     for task, system, outcome in outcomes:
-        if outcome.status in (ActionLogStatus.SUCCEEDED, ActionLogStatus.SKIPPED_DUPLICATE):
-            created_by_system.setdefault(system, []).append((task.title, outcome.external_url or ""))
+        if outcome.status in (
+            ActionLogStatus.SUCCEEDED,
+            ActionLogStatus.SKIPPED_DUPLICATE,
+        ):
+            created_by_system.setdefault(system, []).append(
+                (task.title, outcome.external_url or "")
+            )
         elif outcome.status == ActionLogStatus.FAILED:
             failed_by_system.setdefault(system, []).append(task.title)
 
@@ -180,18 +202,24 @@ async def handle_reject(ack: Any, body: dict, action: dict, respond: Any) -> Non
             return
 
     # FR-012: nothing was created; confirm the rejection in-channel so the thread reflects the outcome
-    await respond(text="Plan rejected — no issues were created.", response_type="in_channel")
+    await respond(
+        text="Plan rejected — no issues were created.", response_type="in_channel"
+    )
 
 
 @bolt_app.action("edit_plan")
-async def handle_edit(ack: Any, body: dict, action: dict, respond: Any, say: Any) -> None:
+async def handle_edit(
+    ack: Any, body: dict, action: dict, respond: Any, say: Any
+) -> None:
     await ack()
     proposal_id = action["value"]
     user_id = body.get("user", {}).get("id", "")
 
     async with async_session_factory() as session:
         try:
-            proposal = await request_edit(session=session, proposal_id=proposal_id, user_id=user_id)
+            proposal = await request_edit(
+                session=session, proposal_id=proposal_id, user_id=user_id
+            )
         except NotAuthorizedError as exc:
             await _notify_not_allowed(respond, exc, "edit")
             return

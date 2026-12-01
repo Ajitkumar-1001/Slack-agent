@@ -7,6 +7,7 @@ page's title, not a body comment or label (research.md Decision 2 — the parent
 not a database, so there are no custom properties to tag, and Notion's search endpoint indexes
 titles only).
 """
+
 from app.config import settings
 from db.models import ActionLogStatus
 from tools.github import IssueOutcome, RemoteCreate, RemoteLookup
@@ -25,11 +26,19 @@ def _rich_text(content: str) -> list[dict]:
 
 
 def _heading_2(content: str) -> dict:
-    return {"object": "block", "type": "heading_2", "heading_2": {"rich_text": _rich_text(content)}}
+    return {
+        "object": "block",
+        "type": "heading_2",
+        "heading_2": {"rich_text": _rich_text(content)},
+    }
 
 
 def _paragraph(content: str) -> dict:
-    return {"object": "block", "type": "paragraph", "paragraph": {"rich_text": _rich_text(content)}}
+    return {
+        "object": "block",
+        "type": "paragraph",
+        "paragraph": {"rich_text": _rich_text(content)},
+    }
 
 
 def _bullet(content: str) -> dict:
@@ -45,13 +54,18 @@ def _bullet_link(content: str, url: str) -> dict:
         "object": "block",
         "type": "bulleted_list_item",
         "bulleted_list_item": {
-            "rich_text": [{"type": "text", "text": {"content": content, "link": {"url": url}}}]
+            "rich_text": [
+                {"type": "text", "text": {"content": content, "link": {"url": url}}}
+            ]
         },
     }
 
 
 def build_brief_payload(
-    proposal_id: str, plan: ProjectPlan, links: list[tuple[str, str, str]], idempotency_key: str
+    proposal_id: str,
+    plan: ProjectPlan,
+    links: list[tuple[str, str, str]],
+    idempotency_key: str,
 ) -> dict:
     """Build a Notion ``POST /v1/pages`` payload summarizing the whole proposal — objective,
     timeline, milestones, tasks, risks, and a "Tracked work" section linking every GitHub/Jira
@@ -75,7 +89,9 @@ def build_brief_payload(
     children.append(_heading_2("Tasks"))
     for task in plan.tasks:
         children.append(
-            _bullet(f"{task.title} — {task.suggested_owner or 'unassigned'} — priority: {task.priority}")
+            _bullet(
+                f"{task.title} — {task.suggested_owner or 'unassigned'} — priority: {task.priority}"
+            )
         )
 
     children.append(_heading_2("Risks"))
@@ -84,7 +100,12 @@ def build_brief_payload(
 
     children.append(_heading_2("Tracked work"))
     ordered_links = sorted(
-        links, key=lambda link: _SYSTEM_ORDER.index(link[0]) if link[0] in _SYSTEM_ORDER else len(_SYSTEM_ORDER)
+        links,
+        key=lambda link: (
+            _SYSTEM_ORDER.index(link[0])
+            if link[0] in _SYSTEM_ORDER
+            else len(_SYSTEM_ORDER)
+        ),
     )
     for _system, link_title, url in ordered_links:
         children.append(_bullet_link(link_title, url))
