@@ -7,6 +7,7 @@ links: list[tuple[str, str, str]], idempotency_key: str) -> dict`` returning a N
 title (research.md Decision 2), and the body links to every (system, title, url) triple
 passed in, GitHub before Jira (FR-202).
 """
+
 import json
 
 
@@ -58,7 +59,10 @@ def test_brief_payload_title_contains_marker_and_project_name(monkeypatch):
 
     idempotency_key = "proposal-1:notion:create_project_brief"
     payload = build_brief_payload(
-        proposal_id="proposal-1", plan=_plan(), links=[], idempotency_key=idempotency_key
+        proposal_id="proposal-1",
+        plan=_plan(),
+        links=[],
+        idempotency_key=idempotency_key,
     )
 
     title_text = json.dumps(payload["properties"]["title"])

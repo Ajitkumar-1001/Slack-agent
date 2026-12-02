@@ -4,6 +4,7 @@ RED until T019 creates backend/agents/schemas.py.
 Imports are deferred into the test bodies so the suite stays collectable
 (a missing module fails the test cleanly rather than erroring collection).
 """
+
 import pytest
 
 
@@ -42,4 +43,6 @@ def test_invalid_risk_severity_fails():
     from agents.schemas import Risk
 
     with pytest.raises(ValidationError):
-        Risk(title="x", severity="extreme", explanation="y", mitigation="z")  # not a valid severity
+        Risk(
+            title="x", severity="extreme", explanation="y", mitigation="z"
+        )  # not a valid severity

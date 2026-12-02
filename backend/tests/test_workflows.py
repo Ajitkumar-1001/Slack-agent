@@ -10,11 +10,14 @@ Interface imposed on T025:
   progress update BEFORE the approval card. The 30 s wall-clock target is verified in the demo
   (quickstart Phase 7), not here.
 """
+
 import pytest
 
 
 @pytest.mark.asyncio
-async def test_posts_ack_and_interim_update_before_the_card(monkeypatch, valid_plan_dict):
+async def test_posts_ack_and_interim_update_before_the_card(
+    monkeypatch, valid_plan_dict
+):
     import workflows.create_plan as cp
     from agents.schemas import ProjectPlan
 
@@ -45,7 +48,9 @@ async def test_posts_ack_and_interim_update_before_the_card(monkeypatch, valid_p
 
     monkeypatch.setattr(cp, "retrieve_context", fake_retrieve)
     monkeypatch.setattr(cp, "generate_plan", fake_generate)
-    monkeypatch.setattr(cp, "persist_proposal", fake_persist)  # keep the unit test offline (no DB)
+    monkeypatch.setattr(
+        cp, "persist_proposal", fake_persist
+    )  # keep the unit test offline (no DB)
 
     await cp.create_plan(
         event={"text": "launch onboarding", "channel": "C1", "ts": "1.2"}, say=fake_say
@@ -141,7 +146,9 @@ async def test_unrelated_planner_exception_still_propagates(monkeypatch):
     monkeypatch.setattr(cp, "generate_plan", broken_generate)
 
     with pytest.raises(RuntimeError):
-        await cp.create_plan(event={"text": "x", "channel": "C1", "ts": "1.2"}, say=fake_say)
+        await cp.create_plan(
+            event={"text": "x", "channel": "C1", "ts": "1.2"}, say=fake_say
+        )
 
 
 @pytest.mark.asyncio
@@ -158,9 +165,15 @@ async def test_both_target_creates_one_github_issue_and_one_jira_ticket_per_task
     from workflows.execute_plan import execute_plan
 
     proposal = ProjectProposal(
-        slack_channel_id="C1", slack_thread_ts="1.2", requested_by_user_id="U1",
-        project_name="P", objective="O", timeline=None, status=ProposalStatus.APPROVED,
-        plan_json=dict(valid_plan_dict), risk_json={},
+        slack_channel_id="C1",
+        slack_thread_ts="1.2",
+        requested_by_user_id="U1",
+        project_name="P",
+        objective="O",
+        timeline=None,
+        status=ProposalStatus.APPROVED,
+        plan_json=dict(valid_plan_dict),
+        risk_json={},
     )
     db_session.add(proposal)
     await db_session.commit()
@@ -175,9 +188,13 @@ async def test_both_target_creates_one_github_issue_and_one_jira_ticket_per_task
         return ("PROJ-1", "https://example.atlassian.net/browse/PROJ-1")
 
     outcomes, _notion_outcome = await execute_plan(
-        session=db_session, proposal=proposal, target_systems=["both"],
-        create_remote=github_create, search_remote=no_op,
-        jira_create_remote=jira_create, jira_search_remote=no_op,
+        session=db_session,
+        proposal=proposal,
+        target_systems=["both"],
+        create_remote=github_create,
+        search_remote=no_op,
+        jira_create_remote=jira_create,
+        jira_search_remote=no_op,
     )
 
     assert len(outcomes) == 2  # one task x two systems
@@ -190,7 +207,9 @@ async def test_both_target_creates_one_github_issue_and_one_jira_ticket_per_task
 
 
 @pytest.mark.asyncio
-async def test_drive_enabled_configured_merges_tagged_context(monkeypatch, valid_plan_dict):
+async def test_drive_enabled_configured_merges_tagged_context(
+    monkeypatch, valid_plan_dict
+):
     """T006 [US1] — context-merge tagging (FR-303; contracts/tool-adapters.md).
 
     RED until T011 extends create_plan.py's Context Retrieval step.
@@ -247,11 +266,16 @@ async def test_drive_enabled_configured_merges_tagged_context(monkeypatch, valid
         event={"text": "onboarding", "channel": "C1", "ts": "1.2"}, say=fake_say
     )
 
-    assert captured_context["value"] == ["[slack] slack context here", "[drive] drive context here"]
+    assert captured_context["value"] == [
+        "[slack] slack context here",
+        "[drive] drive context here",
+    ]
 
 
 @pytest.mark.asyncio
-async def test_drive_disabled_or_unconfigured_never_calls_adapter(monkeypatch, valid_plan_dict):
+async def test_drive_disabled_or_unconfigured_never_calls_adapter(
+    monkeypatch, valid_plan_dict
+):
     """T012 [US2] — config-gate zero-calls (AC-302; research.md Decision 5).
 
     Covers both halves of the gate: disabled outright, and enabled but uncredentialed.
@@ -295,13 +319,17 @@ async def test_drive_disabled_or_unconfigured_never_calls_adapter(monkeypatch, v
     # Case 1: disabled outright
     monkeypatch.setattr(settings, "default_google_drive_enabled", False)
     monkeypatch.setattr(settings, "google_drive_credentials", None)
-    await cp.create_plan(event={"text": "x", "channel": "C1", "ts": "1.2"}, say=fake_say)
+    await cp.create_plan(
+        event={"text": "x", "channel": "C1", "ts": "1.2"}, say=fake_say
+    )
     assert calls["n"] == 0
 
     # Case 2: enabled but no credentials configured
     monkeypatch.setattr(settings, "default_google_drive_enabled", True)
     monkeypatch.setattr(settings, "google_drive_credentials", None)
-    await cp.create_plan(event={"text": "x", "channel": "C1", "ts": "1.2"}, say=fake_say)
+    await cp.create_plan(
+        event={"text": "x", "channel": "C1", "ts": "1.2"}, say=fake_say
+    )
     assert calls["n"] == 0
 
 
@@ -359,9 +387,13 @@ async def test_drive_enabled_but_adapter_fails_create_plan_still_completes(
     monkeypatch.setattr(cp, "generate_plan", fake_generate)
     monkeypatch.setattr(cp, "persist_proposal", fake_persist)
 
-    await cp.create_plan(event={"text": "x", "channel": "C1", "ts": "1.2"}, say=fake_say)
+    await cp.create_plan(
+        event={"text": "x", "channel": "C1", "ts": "1.2"}, say=fake_say
+    )
 
-    assert isinstance(posted[-1], list)  # the approval card still rendered despite the Drive failure
+    assert isinstance(
+        posted[-1], list
+    )  # the approval card still rendered despite the Drive failure
 
 
 @pytest.mark.asyncio

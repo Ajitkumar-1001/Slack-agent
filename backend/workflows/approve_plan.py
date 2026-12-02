@@ -11,12 +11,18 @@ notice and logs it (structured logging only).
 Only the proposal's requester, or a user in ``settings.flowpilot_approver_ids``, may decide;
 anyone else gets ``NotAuthorizedError`` before any state changes.
 """
+
 import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from db.models import ApprovalDecision, ApprovalDecisionType, ProjectProposal, ProposalStatus
+from db.models import (
+    ApprovalDecision,
+    ApprovalDecisionType,
+    ProjectProposal,
+    ProposalStatus,
+)
 from db.repository import ApprovalDecisionRepository
 
 
@@ -40,7 +46,9 @@ class DecisionLockedError(Exception):
 
     def __init__(self, proposal: ProjectProposal) -> None:
         self.proposal = proposal
-        super().__init__(f"proposal {proposal.id} already decided (status={proposal.status.value})")
+        super().__init__(
+            f"proposal {proposal.id} already decided (status={proposal.status.value})"
+        )
 
 
 async def claim_pending_proposal(
@@ -53,7 +61,9 @@ async def claim_pending_proposal(
     ``NotAuthorizedError`` first if ``user_id`` may not decide this proposal, then
     ``DecisionLockedError`` if the proposal has already left ``pending_approval`` — the later
     Approve/Edit/Reject is ignored, including while the proposal is executing (FR-021)."""
-    proposal = await session.get(ProjectProposal, uuid.UUID(proposal_id), with_for_update=True)
+    proposal = await session.get(
+        ProjectProposal, uuid.UUID(proposal_id), with_for_update=True
+    )
     if proposal is None:
         raise ProposalNotFoundError(proposal_id)
     approvers = {uid.strip() for uid in settings.flowpilot_approver_ids.split(",")}
@@ -89,7 +99,9 @@ async def _record_decision(
     return proposal
 
 
-async def approve_plan(*, session: AsyncSession, proposal_id: str, user_id: str) -> ProjectProposal:
+async def approve_plan(
+    *, session: AsyncSession, proposal_id: str, user_id: str
+) -> ProjectProposal:
     """FR-010: record an ApprovalDecision(approved) before any external write, then transition to
     approved. execute_plan performs the writes only after this decision is persisted."""
     proposal = await claim_pending_proposal(
@@ -104,7 +116,9 @@ async def approve_plan(*, session: AsyncSession, proposal_id: str, user_id: str)
     )
 
 
-async def reject_plan(*, session: AsyncSession, proposal_id: str, user_id: str) -> ProjectProposal:
+async def reject_plan(
+    *, session: AsyncSession, proposal_id: str, user_id: str
+) -> ProjectProposal:
     """FR-012: record the rejection, transition to proposal_rejected, create zero external artifacts."""
     proposal = await claim_pending_proposal(
         session=session, proposal_id=proposal_id, user_id=user_id
@@ -119,7 +133,11 @@ async def reject_plan(*, session: AsyncSession, proposal_id: str, user_id: str) 
 
 
 async def request_edit(
-    *, session: AsyncSession, proposal_id: str, user_id: str, edit_notes: str | None = None
+    *,
+    session: AsyncSession,
+    proposal_id: str,
+    user_id: str,
+    edit_notes: str | None = None,
 ) -> ProjectProposal:
     """FR-011: record the edit request and lock the superseded proposal (proposal_edit_requested).
 

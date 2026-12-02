@@ -9,6 +9,7 @@ Interface imposed on T022:
   ``mock`` and ``event_payload`` modes MUST NOT call it — that is how "zero network"
   and "no additional Slack API call" are enforced without coupling to the HTTP client.
 """
+
 import pytest
 
 
@@ -33,7 +34,9 @@ async def test_event_payload_mode_uses_only_event_and_no_slack_calls(monkeypatch
 
     monkeypatch.setattr(rts, "_rts_search", _boom)
     event = {"text": "please plan the onboarding launch", "channel": "C1", "ts": "1.2"}
-    result = await rts.retrieve_context(query="onboarding", event=event, mode="event_payload")
+    result = await rts.retrieve_context(
+        query="onboarding", event=event, mode="event_payload"
+    )
 
     assert result.retrieval_mode == "event_payload"
     # grounded only on the delivered event's own text

@@ -5,6 +5,7 @@ Guarded so no external write happens unless the proposal is approved (Constituti
 is durable in the DB (ActionLog keyed by a deterministic idempotency key) so retries, duplicate
 approvals, or a crash between the write and its local record never create duplicates.
 """
+
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -13,7 +14,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agents.schemas import ProjectPlan, Task
-from db.models import ActionLog, ActionLogStatus, ExternalArtifact, ProjectProposal, ProposalStatus
+from db.models import (
+    ActionLog,
+    ActionLogStatus,
+    ExternalArtifact,
+    ProjectProposal,
+    ProposalStatus,
+)
 from db.repository import ActionLogRepository, ExternalArtifactRepository
 from tools.github import (
     IssueOutcome,
@@ -25,8 +32,18 @@ from tools.github import (
     github_create_issue,
     github_find_issue,
 )
-from tools.jira import build_ticket_payload, create_ticket_idempotent, jira_create_ticket, jira_find_ticket
-from tools.notion import build_brief_payload, create_brief_idempotent, notion_create_page, notion_find_page
+from tools.jira import (
+    build_ticket_payload,
+    create_ticket_idempotent,
+    jira_create_ticket,
+    jira_find_ticket,
+)
+from tools.notion import (
+    build_brief_payload,
+    create_brief_idempotent,
+    notion_create_page,
+    notion_find_page,
+)
 
 log = structlog.get_logger()
 
@@ -44,8 +61,12 @@ class _Adapter:
 
 
 _ADAPTERS = {
-    "github": _Adapter(build_issue_payload, create_issue_idempotent, "create_github_issue", "issue"),
-    "jira": _Adapter(build_ticket_payload, create_ticket_idempotent, "create_jira_ticket", "ticket"),
+    "github": _Adapter(
+        build_issue_payload, create_issue_idempotent, "create_github_issue", "issue"
+    ),
+    "jira": _Adapter(
+        build_ticket_payload, create_ticket_idempotent, "create_jira_ticket", "ticket"
+    ),
 }
 
 
@@ -76,7 +97,10 @@ async def _persist_action(
 ) -> None:
     """Upsert-by-idempotency-key ActionLog + (on success) ExternalArtifact — shared by the
     per-task GitHub/Jira loop and the proposal-scoped Notion brief call."""
-    response_json = {"external_id": outcome.external_id, "external_url": outcome.external_url}
+    response_json = {
+        "external_id": outcome.external_id,
+        "external_url": outcome.external_url,
+    }
     existing_log = await action_repo.get_by_idempotency_key(key)
     if existing_log is None:
         action_log = ActionLog(
@@ -100,7 +124,9 @@ async def _persist_action(
     if outcome.external_id is not None:
         has_artifact = (
             await session.execute(
-                select(ExternalArtifact).where(ExternalArtifact.action_log_id == action_log.id)
+                select(ExternalArtifact).where(
+                    ExternalArtifact.action_log_id == action_log.id
+                )
             )
         ).scalar_one_or_none()
         if has_artifact is None:
@@ -141,7 +167,10 @@ async def execute_plan(
     plan = ProjectPlan(**proposal.plan_json)
     action_repo = ActionLogRepository(session)
     artifact_repo = ExternalArtifactRepository(session)
-    remotes = {"github": (create_remote, search_remote), "jira": (jira_create_remote, jira_search_remote)}
+    remotes = {
+        "github": (create_remote, search_remote),
+        "jira": (jira_create_remote, jira_search_remote),
+    }
     resolved_systems = _resolve_target_systems(target_systems)
 
     async def find_local(key: str) -> tuple[str, str] | None:
@@ -153,7 +182,9 @@ async def execute_plan(
             return None
         artifact = (
             await session.execute(
-                select(ExternalArtifact).where(ExternalArtifact.action_log_id == existing.id)
+                select(ExternalArtifact).where(
+                    ExternalArtifact.action_log_id == existing.id
+                )
             )
         ).scalar_one_or_none()
         if artifact is None:
@@ -175,14 +206,26 @@ async def execute_plan(
                     search_remote=search_remote_fn,
                     create_remote=create_remote_fn,
                 )
-            except Exception as exc:  # one (task, system) failure must not abort the rest (FR-017)
+            except (
+                Exception
+            ) as exc:  # one (task, system) failure must not abort the rest (FR-017)
                 outcome = IssueOutcome(ActionLogStatus.FAILED, None, None, str(exc))
-                log.warning(f"{target_system}_write_failed", idempotency_key=key, error=str(exc))
+                log.warning(
+                    f"{target_system}_write_failed", idempotency_key=key, error=str(exc)
+                )
 
             await _persist_action(
-                session=session, action_repo=action_repo, artifact_repo=artifact_repo, proposal=proposal,
-                action_type=adapter.action_type, target_system=target_system, key=key, payload=payload,
-                outcome=outcome, artifact_type=adapter.artifact_type, title=task.title,
+                session=session,
+                action_repo=action_repo,
+                artifact_repo=artifact_repo,
+                proposal=proposal,
+                action_type=adapter.action_type,
+                target_system=target_system,
+                key=key,
+                payload=payload,
+                outcome=outcome,
+                artifact_type=adapter.artifact_type,
+                title=task.title,
             )
             outcomes.append((task, target_system, outcome))
 
@@ -191,12 +234,16 @@ async def execute_plan(
         links = [
             (system, task.title, outcome.external_url)
             for task, system, outcome in outcomes
-            if outcome.status in (ActionLogStatus.SUCCEEDED, ActionLogStatus.SKIPPED_DUPLICATE)
+            if outcome.status
+            in (ActionLogStatus.SUCCEEDED, ActionLogStatus.SKIPPED_DUPLICATE)
             and outcome.external_url is not None
         ]
         notion_key = f"{proposal.id}:notion:create_project_brief"
         notion_payload = build_brief_payload(
-            proposal_id=str(proposal.id), plan=plan, links=links, idempotency_key=notion_key
+            proposal_id=str(proposal.id),
+            plan=plan,
+            links=links,
+            idempotency_key=notion_key,
         )
         try:
             notion_outcome = await create_brief_idempotent(
@@ -206,17 +253,31 @@ async def execute_plan(
                 search_remote=notion_search_remote,
                 create_remote=notion_create_remote,
             )
-        except Exception as exc:  # a Notion failure must not affect any GitHub/Jira outcome above
+        except (
+            Exception
+        ) as exc:  # a Notion failure must not affect any GitHub/Jira outcome above
             notion_outcome = IssueOutcome(ActionLogStatus.FAILED, None, None, str(exc))
-            log.warning("notion_write_failed", idempotency_key=notion_key, error=str(exc))
+            log.warning(
+                "notion_write_failed", idempotency_key=notion_key, error=str(exc)
+            )
 
         await _persist_action(
-            session=session, action_repo=action_repo, artifact_repo=artifact_repo, proposal=proposal,
-            action_type="create_project_brief", target_system="notion", key=notion_key,
-            payload=notion_payload, outcome=notion_outcome, artifact_type="page", title=plan.project_name,
+            session=session,
+            action_repo=action_repo,
+            artifact_repo=artifact_repo,
+            proposal=proposal,
+            action_type="create_project_brief",
+            target_system="notion",
+            key=notion_key,
+            payload=notion_payload,
+            outcome=notion_outcome,
+            artifact_type="page",
+            title=plan.project_name,
         )
 
-    all_failed = bool(outcomes) and all(o.status == ActionLogStatus.FAILED for _, _, o in outcomes)
+    all_failed = bool(outcomes) and all(
+        o.status == ActionLogStatus.FAILED for _, _, o in outcomes
+    )
     proposal.status = ProposalStatus.FAILED if all_failed else ProposalStatus.EXECUTED
     await session.commit()
     log.info(
@@ -224,7 +285,9 @@ async def execute_plan(
         proposal_id=str(proposal.id),
         status=proposal.status.value,
         succeeded=sum(o.status == ActionLogStatus.SUCCEEDED for _, _, o in outcomes),
-        skipped=sum(o.status == ActionLogStatus.SKIPPED_DUPLICATE for _, _, o in outcomes),
+        skipped=sum(
+            o.status == ActionLogStatus.SKIPPED_DUPLICATE for _, _, o in outcomes
+        ),
         failed=sum(o.status == ActionLogStatus.FAILED for _, _, o in outcomes),
         notion_attempted=notion_outcome is not None,
     )

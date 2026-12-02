@@ -129,7 +129,9 @@ def render_approval_card(
                     "action_id": "select_target_system",
                     "options": _TARGET_SYSTEM_OPTIONS,
                     "initial_option": next(
-                        opt for opt in _TARGET_SYSTEM_OPTIONS if opt["value"] == target_system
+                        opt
+                        for opt in _TARGET_SYSTEM_OPTIONS
+                        if opt["value"] == target_system
                     ),
                 },
             ],
@@ -144,7 +146,13 @@ def render_approval_card(
         }
         if notion_enabled:
             checkbox["initial_options"] = [_NOTION_CHECKBOX_OPTION]
-        blocks.append({"type": "actions", "block_id": "notion_brief_select", "elements": [checkbox]})
+        blocks.append(
+            {
+                "type": "actions",
+                "block_id": "notion_brief_select",
+                "elements": [checkbox],
+            }
+        )
 
     blocks.append(
         {
@@ -198,9 +206,17 @@ def render_stakeholder_summary(
     artifacts, a per-system succeeded/failed breakdown when any system has failures, open risks,
     and next steps. A single-target run degenerates to one system's section (v1-equivalent)."""
     blocks: list[dict] = [
-        {"type": "header", "text": {"type": "plain_text", "text": f"{project_name} — execution summary"}},
+        {
+            "type": "header",
+            "text": {
+                "type": "plain_text",
+                "text": f"{project_name} — execution summary",
+            },
+        },
     ]
-    systems = [s for s in _SYSTEM_ORDER if created_by_system.get(s) or failed_by_system.get(s)]
+    systems = [
+        s for s in _SYSTEM_ORDER if created_by_system.get(s) or failed_by_system.get(s)
+    ]
 
     for system in systems:
         items = created_by_system.get(system) or []
@@ -230,7 +246,10 @@ def render_stakeholder_summary(
             blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": text}})
 
     if notion_outcome is not None:
-        if notion_outcome.status in (ActionLogStatus.SUCCEEDED, ActionLogStatus.SKIPPED_DUPLICATE):
+        if notion_outcome.status in (
+            ActionLogStatus.SUCCEEDED,
+            ActionLogStatus.SKIPPED_DUPLICATE,
+        ):
             text = f"*Notion:* 1 project brief (<{notion_outcome.external_url}|link>)"
         else:  # FAILED — always explicit, never silently omitted (spec.md Clarifications 2026-07-12)
             text = "*Notion:* brief failed (see audit log)"
@@ -239,9 +258,15 @@ def render_stakeholder_summary(
     if open_risks:
         risk_lines = "\n".join(f"• {risk}" for risk in open_risks)
         blocks.append(
-            {"type": "section", "text": {"type": "mrkdwn", "text": f"*Open risks:*\n{risk_lines}"}}
+            {
+                "type": "section",
+                "text": {"type": "mrkdwn", "text": f"*Open risks:*\n{risk_lines}"},
+            }
         )
     blocks.append(
-        {"type": "section", "text": {"type": "mrkdwn", "text": f"*Next steps:* {next_steps}"}}
+        {
+            "type": "section",
+            "text": {"type": "mrkdwn", "text": f"*Next steps:* {next_steps}"},
+        }
     )
     return blocks

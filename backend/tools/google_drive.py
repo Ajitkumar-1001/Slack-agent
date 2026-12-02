@@ -3,6 +3,7 @@
 Only this module calls the Drive API. Retrieved content is used for the active plan then
 discarded — never persisted or indexed, by direct analogy to Constitution IX (ADR-009 Enforcement).
 """
+
 import asyncio
 import json
 from typing import Any, Literal
@@ -73,14 +74,18 @@ class _HttpxAuthRequest:
 
 async def _get_access_token() -> str:
     info = json.loads(settings.google_drive_credentials or "{}")
-    credentials = service_account.Credentials.from_service_account_info(info, scopes=_SCOPES)
+    credentials = service_account.Credentials.from_service_account_info(
+        info, scopes=_SCOPES
+    )
     # credentials.refresh() is synchronous (google-auth has no native async transport) — run it
     # off the event loop so a slow token exchange doesn't block concurrent request handling.
     await asyncio.to_thread(credentials.refresh, _HttpxAuthRequest())
     return credentials.token
 
 
-async def _search_files(*, query: str, folder_scope: str | None, token: str) -> list[dict]:
+async def _search_files(
+    *, query: str, folder_scope: str | None, token: str
+) -> list[dict]:
     q = f"fullText contains '{query}' and {_MIME_TYPE_CLAUSE} and trashed = false"
     if folder_scope:
         q += f" and '{folder_scope}' in parents"
@@ -113,7 +118,9 @@ async def _export_file(*, file_id: str, mime_type: str, token: str) -> str:
         return response.text
 
 
-async def retrieve_context(*, query: str, folder_scope: str | None = None) -> DriveRetrievalResult:
+async def retrieve_context(
+    *, query: str, folder_scope: str | None = None
+) -> DriveRetrievalResult:
     try:
         token = await _get_access_token()
         files = await _search_files(query=query, folder_scope=folder_scope, token=token)
@@ -121,10 +128,16 @@ async def retrieve_context(*, query: str, folder_scope: str | None = None) -> Dr
         for f in files:
             try:
                 documents.append(
-                    await _export_file(file_id=f["id"], mime_type=f["mimeType"], token=token)
+                    await _export_file(
+                        file_id=f["id"], mime_type=f["mimeType"], token=token
+                    )
                 )
-            except Exception as exc:  # one file's export failure must not abort the rest (FR-304)
-                log.warning("google_drive_export_failed", file_id=f.get("id"), error=str(exc))
+            except (
+                Exception
+            ) as exc:  # one file's export failure must not abort the rest (FR-304)
+                log.warning(
+                    "google_drive_export_failed", file_id=f.get("id"), error=str(exc)
+                )
         result = DriveRetrievalResult(documents=documents, retrieval_mode="drive")
     except Exception as exc:
         log.warning("google_drive_retrieval_failed", error=str(exc))

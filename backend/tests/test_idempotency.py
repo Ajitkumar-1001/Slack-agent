@@ -15,6 +15,7 @@ Interfaces imposed:
   persists one ActionLog per task; a task whose ``create_remote`` raises is recorded ``failed``
   while the others are recorded ``succeeded`` (partial success is not all-or-nothing).
 """
+
 import pytest
 
 
@@ -26,19 +27,41 @@ def test_idempotency_key_is_deterministic_and_task_sensitive():
     from agents.schemas import Task
     from tools.github import compute_idempotency_key
 
-    t1 = Task(title="A", description="d", milestone=None, suggested_owner=None,
-              priority="low", acceptance_criteria=[], dependencies=[])
-    t2 = Task(title="B", description="d", milestone=None, suggested_owner=None,
-              priority="low", acceptance_criteria=[], dependencies=[])
+    t1 = Task(
+        title="A",
+        description="d",
+        milestone=None,
+        suggested_owner=None,
+        priority="low",
+        acceptance_criteria=[],
+        dependencies=[],
+    )
+    t2 = Task(
+        title="B",
+        description="d",
+        milestone=None,
+        suggested_owner=None,
+        priority="low",
+        acceptance_criteria=[],
+        dependencies=[],
+    )
 
-    assert compute_idempotency_key("prop-1", t1, "github") == compute_idempotency_key("prop-1", t1, "github")
-    assert compute_idempotency_key("prop-1", t1, "github") != compute_idempotency_key("prop-1", t2, "github")
-    assert compute_idempotency_key("prop-1", t1, "github") != compute_idempotency_key("prop-2", t1, "github")
+    assert compute_idempotency_key("prop-1", t1, "github") == compute_idempotency_key(
+        "prop-1", t1, "github"
+    )
+    assert compute_idempotency_key("prop-1", t1, "github") != compute_idempotency_key(
+        "prop-1", t2, "github"
+    )
+    assert compute_idempotency_key("prop-1", t1, "github") != compute_idempotency_key(
+        "prop-2", t1, "github"
+    )
 
     # dual-target ("Both") no-collision case (FR-104, AC-102): the same task/proposal must get a
     # distinct key per target system, since ActionLog.idempotency_key is a single-column unique
     # constraint, not composite with target_system.
-    assert compute_idempotency_key("prop-1", t1, "github") != compute_idempotency_key("prop-1", t1, "jira")
+    assert compute_idempotency_key("prop-1", t1, "github") != compute_idempotency_key(
+        "prop-1", t1, "jira"
+    )
 
 
 @pytest.mark.asyncio
@@ -53,8 +76,11 @@ async def test_new_issue_is_created():
         return ("42", "https://github.com/x/y/issues/42")
 
     outcome = await create_issue_idempotent(
-        idempotency_key="k1", payload={"title": "t"},
-        find_local=_none, search_remote=_none, create_remote=create_remote,
+        idempotency_key="k1",
+        payload={"title": "t"},
+        find_local=_none,
+        search_remote=_none,
+        create_remote=create_remote,
     )
     assert outcome.status == ActionLogStatus.SUCCEEDED
     assert outcome.external_url == "https://github.com/x/y/issues/42"
@@ -73,8 +99,11 @@ async def test_local_duplicate_is_skipped_without_creating():
         raise AssertionError("must not create a duplicate when a local record exists")
 
     outcome = await create_issue_idempotent(
-        idempotency_key="k1", payload={"title": "t"},
-        find_local=find_local, search_remote=_none, create_remote=create_remote,
+        idempotency_key="k1",
+        payload={"title": "t"},
+        find_local=find_local,
+        search_remote=_none,
+        create_remote=create_remote,
     )
     assert outcome.status == ActionLogStatus.SKIPPED_DUPLICATE
     assert outcome.external_id == "42"
@@ -85,15 +114,22 @@ async def test_crash_before_persist_reconciles_via_remote_lookup():
     from db.models import ActionLogStatus
     from tools.github import create_issue_idempotent
 
-    async def search_remote(_key):  # local record missing, but the issue exists on GitHub
+    async def search_remote(
+        _key,
+    ):  # local record missing, but the issue exists on GitHub
         return ("99", "https://github.com/x/y/issues/99")
 
     async def create_remote(_payload):
-        raise AssertionError("must reconcile the existing remote issue, not create a duplicate")
+        raise AssertionError(
+            "must reconcile the existing remote issue, not create a duplicate"
+        )
 
     outcome = await create_issue_idempotent(
-        idempotency_key="k1", payload={"title": "t"},
-        find_local=_none, search_remote=search_remote, create_remote=create_remote,
+        idempotency_key="k1",
+        payload={"title": "t"},
+        find_local=_none,
+        search_remote=search_remote,
+        create_remote=create_remote,
     )
     assert outcome.status == ActionLogStatus.SKIPPED_DUPLICATE
     assert outcome.external_id == "99"
@@ -112,8 +148,11 @@ async def test_new_ticket_is_created():
         return ("PROJ-1", "https://example.atlassian.net/browse/PROJ-1")
 
     outcome = await create_ticket_idempotent(
-        idempotency_key="k1", payload={"fields": {"summary": "t", "labels": []}},
-        find_local=_none, search_remote=_none, create_remote=create_remote,
+        idempotency_key="k1",
+        payload={"fields": {"summary": "t", "labels": []}},
+        find_local=_none,
+        search_remote=_none,
+        create_remote=create_remote,
     )
     assert outcome.status == ActionLogStatus.SUCCEEDED
     assert outcome.external_url == "https://example.atlassian.net/browse/PROJ-1"
@@ -132,8 +171,11 @@ async def test_local_duplicate_ticket_is_skipped_without_creating():
         raise AssertionError("must not create a duplicate when a local record exists")
 
     outcome = await create_ticket_idempotent(
-        idempotency_key="k1", payload={"fields": {"summary": "t", "labels": []}},
-        find_local=find_local, search_remote=_none, create_remote=create_remote,
+        idempotency_key="k1",
+        payload={"fields": {"summary": "t", "labels": []}},
+        find_local=find_local,
+        search_remote=_none,
+        create_remote=create_remote,
     )
     assert outcome.status == ActionLogStatus.SKIPPED_DUPLICATE
     assert outcome.external_id == "PROJ-1"
@@ -144,15 +186,22 @@ async def test_crash_before_persist_reconciles_ticket_via_jql_lookup():
     from db.models import ActionLogStatus
     from tools.jira import create_ticket_idempotent
 
-    async def search_remote(_key):  # local record missing, but the ticket exists in Jira
+    async def search_remote(
+        _key,
+    ):  # local record missing, but the ticket exists in Jira
         return ("PROJ-9", "https://example.atlassian.net/browse/PROJ-9")
 
     async def create_remote(_payload):
-        raise AssertionError("must reconcile the existing remote ticket, not create a duplicate")
+        raise AssertionError(
+            "must reconcile the existing remote ticket, not create a duplicate"
+        )
 
     outcome = await create_ticket_idempotent(
-        idempotency_key="k1", payload={"fields": {"summary": "t", "labels": []}},
-        find_local=_none, search_remote=search_remote, create_remote=create_remote,
+        idempotency_key="k1",
+        payload={"fields": {"summary": "t", "labels": []}},
+        find_local=_none,
+        search_remote=search_remote,
+        create_remote=create_remote,
     )
     assert outcome.status == ActionLogStatus.SKIPPED_DUPLICATE
     assert outcome.external_id == "PROJ-9"
@@ -171,9 +220,15 @@ async def test_both_target_retry_creates_no_duplicates(db_session, valid_plan_di
     from workflows.execute_plan import execute_plan
 
     proposal = ProjectProposal(
-        slack_channel_id="C1", slack_thread_ts="1.2", requested_by_user_id="U1",
-        project_name="P", objective="O", timeline=None, status=ProposalStatus.APPROVED,
-        plan_json=dict(valid_plan_dict), risk_json={},
+        slack_channel_id="C1",
+        slack_thread_ts="1.2",
+        requested_by_user_id="U1",
+        project_name="P",
+        objective="O",
+        timeline=None,
+        status=ProposalStatus.APPROVED,
+        plan_json=dict(valid_plan_dict),
+        risk_json={},
     )
     db_session.add(proposal)
     await db_session.commit()
@@ -190,9 +245,13 @@ async def test_both_target_retry_creates_no_duplicates(db_session, valid_plan_di
         return ("PROJ-1", "https://example.atlassian.net/browse/PROJ-1")
 
     await execute_plan(
-        session=db_session, proposal=proposal, target_systems=["both"],
-        create_remote=github_create, search_remote=_none,
-        jira_create_remote=jira_create, jira_search_remote=_none,
+        session=db_session,
+        proposal=proposal,
+        target_systems=["both"],
+        create_remote=github_create,
+        search_remote=_none,
+        jira_create_remote=jira_create,
+        jira_search_remote=_none,
     )
 
     # simulate a retried / re-delivered approval outcome for the same proposal
@@ -200,9 +259,13 @@ async def test_both_target_retry_creates_no_duplicates(db_session, valid_plan_di
     await db_session.commit()
 
     await execute_plan(
-        session=db_session, proposal=proposal, target_systems=["both"],
-        create_remote=github_create, search_remote=_none,
-        jira_create_remote=jira_create, jira_search_remote=_none,
+        session=db_session,
+        proposal=proposal,
+        target_systems=["both"],
+        create_remote=github_create,
+        search_remote=_none,
+        jira_create_remote=jira_create,
+        jira_search_remote=_none,
     )
 
     assert github_calls["n"] == 1
@@ -216,21 +279,43 @@ async def test_both_target_retry_creates_no_duplicates(db_session, valid_plan_di
 
 
 @pytest.mark.asyncio
-async def test_partial_failure_persists_succeeded_and_failed_separately(db_session, valid_plan_dict):
+async def test_partial_failure_persists_succeeded_and_failed_separately(
+    db_session, valid_plan_dict
+):
     from db.models import ActionLog, ActionLogStatus, ProjectProposal, ProposalStatus
     from workflows.execute_plan import execute_plan
 
     plan = dict(valid_plan_dict)
     plan["tasks"] = [
-        {"title": "Task OK", "description": "d", "milestone": None, "suggested_owner": None,
-         "priority": "high", "acceptance_criteria": [], "dependencies": []},
-        {"title": "Task BOOM", "description": "d", "milestone": None, "suggested_owner": None,
-         "priority": "high", "acceptance_criteria": [], "dependencies": []},
+        {
+            "title": "Task OK",
+            "description": "d",
+            "milestone": None,
+            "suggested_owner": None,
+            "priority": "high",
+            "acceptance_criteria": [],
+            "dependencies": [],
+        },
+        {
+            "title": "Task BOOM",
+            "description": "d",
+            "milestone": None,
+            "suggested_owner": None,
+            "priority": "high",
+            "acceptance_criteria": [],
+            "dependencies": [],
+        },
     ]
     proposal = ProjectProposal(
-        slack_channel_id="C1", slack_thread_ts="1.2", requested_by_user_id="U1",
-        project_name="P", objective="O", timeline=None, status=ProposalStatus.APPROVED,
-        plan_json=plan, risk_json={},
+        slack_channel_id="C1",
+        slack_thread_ts="1.2",
+        requested_by_user_id="U1",
+        project_name="P",
+        objective="O",
+        timeline=None,
+        status=ProposalStatus.APPROVED,
+        plan_json=plan,
+        risk_json={},
     )
     db_session.add(proposal)
     await db_session.commit()
@@ -244,7 +329,10 @@ async def test_partial_failure_persists_succeeded_and_failed_separately(db_sessi
         return ("1", "https://github.com/x/y/issues/1")
 
     outcomes, _notion_outcome = await execute_plan(
-        session=db_session, proposal=proposal, create_remote=create_remote, search_remote=search_remote
+        session=db_session,
+        proposal=proposal,
+        create_remote=create_remote,
+        search_remote=search_remote,
     )
 
     statuses = sorted(o.status for _, _, o in outcomes)
@@ -254,7 +342,9 @@ async def test_partial_failure_persists_succeeded_and_failed_separately(db_sessi
 
     rows = (await db_session.execute(select(ActionLog))).scalars().all()
     persisted = {r.status for r in rows}
-    assert ActionLogStatus.SUCCEEDED in persisted and ActionLogStatus.FAILED in persisted
+    assert (
+        ActionLogStatus.SUCCEEDED in persisted and ActionLogStatus.FAILED in persisted
+    )
 
 
 @pytest.mark.asyncio
@@ -276,7 +366,9 @@ async def test_new_brief_is_created():
     outcome = await create_brief_idempotent(
         idempotency_key="k1",
         payload={"parent": {"page_id": "p"}, "properties": {}, "children": []},
-        find_local=_none, search_remote=_none, create_remote=create_remote,
+        find_local=_none,
+        search_remote=_none,
+        create_remote=create_remote,
     )
     assert outcome.status == ActionLogStatus.SUCCEEDED
     assert outcome.external_url == "https://notion.so/page-1"
@@ -299,7 +391,9 @@ async def test_local_duplicate_brief_is_skipped_without_creating():
     outcome = await create_brief_idempotent(
         idempotency_key="k1",
         payload={"parent": {"page_id": "p"}, "properties": {}, "children": []},
-        find_local=find_local, search_remote=_none, create_remote=create_remote,
+        find_local=find_local,
+        search_remote=_none,
+        create_remote=create_remote,
     )
     assert outcome.status == ActionLogStatus.SKIPPED_DUPLICATE
     assert outcome.external_id == "page-1"
@@ -312,16 +406,22 @@ async def test_crash_before_persist_reconciles_brief_via_title_search():
     from db.models import ActionLogStatus
     from tools.notion import create_brief_idempotent
 
-    async def search_remote(_key):  # local record missing, but the page already exists in Notion
+    async def search_remote(
+        _key,
+    ):  # local record missing, but the page already exists in Notion
         return ("page-9", "https://notion.so/page-9")
 
     async def create_remote(_payload):
-        raise AssertionError("must reconcile the existing remote page, not create a duplicate")
+        raise AssertionError(
+            "must reconcile the existing remote page, not create a duplicate"
+        )
 
     outcome = await create_brief_idempotent(
         idempotency_key="k1",
         payload={"parent": {"page_id": "p"}, "properties": {}, "children": []},
-        find_local=_none, search_remote=search_remote, create_remote=create_remote,
+        find_local=_none,
+        search_remote=search_remote,
+        create_remote=create_remote,
     )
     assert outcome.status == ActionLogStatus.SKIPPED_DUPLICATE
     assert outcome.external_id == "page-9"
@@ -337,14 +437,26 @@ async def test_notion_retry_creates_no_duplicate_brief(db_session, valid_plan_di
     pair -- the second run's local-record lookup short-circuits the Notion write, and its
     notion_outcome is SKIPPED_DUPLICATE.
     """
-    from db.models import ActionLog, ActionLogStatus, ExternalArtifact, ProjectProposal, ProposalStatus
+    from db.models import (
+        ActionLog,
+        ActionLogStatus,
+        ExternalArtifact,
+        ProjectProposal,
+        ProposalStatus,
+    )
     from sqlalchemy import select
     from workflows.execute_plan import execute_plan
 
     proposal = ProjectProposal(
-        slack_channel_id="C1", slack_thread_ts="1.2", requested_by_user_id="U1",
-        project_name="P", objective="O", timeline=None, status=ProposalStatus.APPROVED,
-        plan_json=dict(valid_plan_dict), risk_json={},
+        slack_channel_id="C1",
+        slack_thread_ts="1.2",
+        requested_by_user_id="U1",
+        project_name="P",
+        objective="O",
+        timeline=None,
+        status=ProposalStatus.APPROVED,
+        plan_json=dict(valid_plan_dict),
+        risk_json={},
     )
     db_session.add(proposal)
     await db_session.commit()
@@ -359,8 +471,13 @@ async def test_notion_retry_creates_no_duplicate_brief(db_session, valid_plan_di
         return ("1", "https://github.com/x/y/issues/1")
 
     _outcomes1, notion_outcome1 = await execute_plan(
-        session=db_session, proposal=proposal, create_remote=github_create, search_remote=_none,
-        notion_enabled=True, notion_create_remote=notion_create, notion_search_remote=_none,
+        session=db_session,
+        proposal=proposal,
+        create_remote=github_create,
+        search_remote=_none,
+        notion_enabled=True,
+        notion_create_remote=notion_create,
+        notion_search_remote=_none,
     )
     assert notion_outcome1 is not None
     assert notion_outcome1.status == ActionLogStatus.SUCCEEDED
@@ -370,8 +487,13 @@ async def test_notion_retry_creates_no_duplicate_brief(db_session, valid_plan_di
     await db_session.commit()
 
     _outcomes2, notion_outcome2 = await execute_plan(
-        session=db_session, proposal=proposal, create_remote=github_create, search_remote=_none,
-        notion_enabled=True, notion_create_remote=notion_create, notion_search_remote=_none,
+        session=db_session,
+        proposal=proposal,
+        create_remote=github_create,
+        search_remote=_none,
+        notion_enabled=True,
+        notion_create_remote=notion_create,
+        notion_search_remote=_none,
     )
 
     assert notion_calls["n"] == 1  # no second create call on retry

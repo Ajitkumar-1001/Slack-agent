@@ -2,6 +2,7 @@
 
 No external writes here (US1): the only persistence is the proposal itself (pending approval).
 """
+
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -49,7 +50,9 @@ async def persist_proposal(event: dict, plan: ProjectPlan) -> ProjectProposal:
 
 
 async def create_plan(*, event: dict, say: Say) -> None:
-    await say(text="Got it — I'll turn this into an execution plan and check relevant Slack context first.")
+    await say(
+        text="Got it — I'll turn this into an execution plan and check relevant Slack context first."
+    )
 
     query = event.get("text", "")
 

@@ -41,13 +41,38 @@ def valid_plan_dict() -> dict:
             }
         ],
         "risks": [
-            {"title": "No owner", "severity": "high", "explanation": "Unassigned", "mitigation": "Assign a PM"},
-            {"title": "Tight timeline", "severity": "medium", "explanation": "Four weeks", "mitigation": "Cut scope"},
-            {"title": "Dep on Auth API", "severity": "critical", "explanation": "External", "mitigation": "Stub it"},
-            {"title": "Unclear scope", "severity": "low", "explanation": "Fuzzy", "mitigation": "Clarify with stakeholders"},
+            {
+                "title": "No owner",
+                "severity": "high",
+                "explanation": "Unassigned",
+                "mitigation": "Assign a PM",
+            },
+            {
+                "title": "Tight timeline",
+                "severity": "medium",
+                "explanation": "Four weeks",
+                "mitigation": "Cut scope",
+            },
+            {
+                "title": "Dep on Auth API",
+                "severity": "critical",
+                "explanation": "External",
+                "mitigation": "Stub it",
+            },
+            {
+                "title": "Unclear scope",
+                "severity": "low",
+                "explanation": "Fuzzy",
+                "mitigation": "Clarify with stakeholders",
+            },
         ],
         "dependencies": [
-            {"title": "Auth API", "description": "External auth service", "type": "external", "blocking": True}
+            {
+                "title": "Auth API",
+                "description": "External auth service",
+                "type": "external",
+                "blocking": True,
+            }
         ],
         "assumptions": ["A design system already exists"],
         "evidence_summary": ["Thread references a Q3 launch commitment"],

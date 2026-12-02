@@ -9,6 +9,7 @@ Interfaces imposed:
 - ``async execute_plan(*, session, proposal, create_remote, search_remote)`` — transitions
   ``executing -> executed``, and MUST refuse to run (no write) unless the proposal is approved.
 """
+
 import uuid
 
 import pytest
@@ -26,9 +27,15 @@ async def _make_proposal(session, status, valid_plan_dict):
     from db.models import ProjectProposal
 
     proposal = ProjectProposal(
-        slack_channel_id="C1", slack_thread_ts="1.2", requested_by_user_id="U1",
-        project_name="P", objective="O", timeline=None, status=status,
-        plan_json=dict(valid_plan_dict), risk_json={},
+        slack_channel_id="C1",
+        slack_thread_ts="1.2",
+        requested_by_user_id="U1",
+        project_name="P",
+        objective="O",
+        timeline=None,
+        status=status,
+        plan_json=dict(valid_plan_dict),
+        risk_json={},
     )
     session.add(proposal)
     await session.commit()
@@ -36,12 +43,16 @@ async def _make_proposal(session, status, valid_plan_dict):
 
 
 @pytest.mark.asyncio
-async def test_approve_records_decision_and_transitions_to_approved(db_session, valid_plan_dict):
+async def test_approve_records_decision_and_transitions_to_approved(
+    db_session, valid_plan_dict
+):
     from db.models import ApprovalDecision, ProposalStatus
     from sqlalchemy import select
     from workflows.approve_plan import approve_plan
 
-    proposal = await _make_proposal(db_session, ProposalStatus.PENDING_APPROVAL, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.PENDING_APPROVAL, valid_plan_dict
+    )
 
     await approve_plan(session=db_session, proposal_id=str(proposal.id), user_id="U1")
 
@@ -65,7 +76,9 @@ async def test_jira_only_target_creates_zero_github_issues(db_session, valid_pla
     from db.models import ProposalStatus
     from workflows.execute_plan import execute_plan
 
-    proposal = await _make_proposal(db_session, ProposalStatus.APPROVED, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.APPROVED, valid_plan_dict
+    )
     assert len(dict(valid_plan_dict)["tasks"]) == 1  # fixture has exactly one task
 
     github_calls = {"n": 0}
@@ -78,9 +91,13 @@ async def test_jira_only_target_creates_zero_github_issues(db_session, valid_pla
         return ("PROJ-1", "https://example.atlassian.net/browse/PROJ-1")
 
     outcomes, _notion_outcome = await execute_plan(
-        session=db_session, proposal=proposal, target_systems=["jira"],
-        create_remote=github_create, search_remote=_no_op_remote,
-        jira_create_remote=jira_create, jira_search_remote=_no_op_remote,
+        session=db_session,
+        proposal=proposal,
+        target_systems=["jira"],
+        create_remote=github_create,
+        search_remote=_no_op_remote,
+        jira_create_remote=jira_create,
+        jira_search_remote=_no_op_remote,
     )
 
     assert github_calls["n"] == 0
@@ -92,7 +109,9 @@ async def test_jira_only_target_creates_zero_github_issues(db_session, valid_pla
 
 
 @pytest.mark.asyncio
-async def test_both_target_produces_ten_action_log_rows_for_five_tasks(db_session, valid_plan_dict):
+async def test_both_target_produces_ten_action_log_rows_for_five_tasks(
+    db_session, valid_plan_dict
+):
     """T015 [US2] — dual-target ActionLog test (FR-103, AC-102; contracts/tool-adapters.md).
 
     Approving a 5-task plan with target Both must produce 10 ActionLog rows (5 github, 5 jira),
@@ -105,8 +124,15 @@ async def test_both_target_produces_ten_action_log_rows_for_five_tasks(db_sessio
 
     plan = dict(valid_plan_dict)
     plan["tasks"] = [
-        {"title": f"Task {i}", "description": "d", "milestone": None, "suggested_owner": None,
-         "priority": "medium", "acceptance_criteria": [], "dependencies": []}
+        {
+            "title": f"Task {i}",
+            "description": "d",
+            "milestone": None,
+            "suggested_owner": None,
+            "priority": "medium",
+            "acceptance_criteria": [],
+            "dependencies": [],
+        }
         for i in range(5)
     ]
     proposal = await _make_proposal(db_session, ProposalStatus.APPROVED, plan)
@@ -123,9 +149,13 @@ async def test_both_target_produces_ten_action_log_rows_for_five_tasks(db_sessio
         return (f"PROJ-{n}", f"https://example.atlassian.net/browse/PROJ-{n}")
 
     outcomes, _notion_outcome = await execute_plan(
-        session=db_session, proposal=proposal, target_systems=["both"],
-        create_remote=github_create, search_remote=_no_op_remote,
-        jira_create_remote=jira_create, jira_search_remote=_no_op_remote,
+        session=db_session,
+        proposal=proposal,
+        target_systems=["both"],
+        create_remote=github_create,
+        search_remote=_no_op_remote,
+        jira_create_remote=jira_create,
+        jira_search_remote=_no_op_remote,
     )
     assert len(outcomes) == 10
 
@@ -145,7 +175,9 @@ async def test_both_target_isolates_per_system_failure(db_session, valid_plan_di
     from db.models import ActionLogStatus, ProposalStatus
     from workflows.execute_plan import execute_plan
 
-    proposal = await _make_proposal(db_session, ProposalStatus.APPROVED, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.APPROVED, valid_plan_dict
+    )
 
     async def github_create(_payload):
         return ("1", "https://github.com/x/y/issues/1")
@@ -154,9 +186,13 @@ async def test_both_target_isolates_per_system_failure(db_session, valid_plan_di
         raise RuntimeError("Jira 500")
 
     outcomes, _notion_outcome = await execute_plan(
-        session=db_session, proposal=proposal, target_systems=["both"],
-        create_remote=github_create, search_remote=_no_op_remote,
-        jira_create_remote=jira_create_fails, jira_search_remote=_no_op_remote,
+        session=db_session,
+        proposal=proposal,
+        target_systems=["both"],
+        create_remote=github_create,
+        search_remote=_no_op_remote,
+        jira_create_remote=jira_create_fails,
+        jira_search_remote=_no_op_remote,
     )
 
     assert len(outcomes) == 2
@@ -178,7 +214,9 @@ async def test_notion_enabled_execution_adds_one_action_log_and_artifact_and_ret
     from sqlalchemy import select
     from workflows.execute_plan import execute_plan
 
-    proposal = await _make_proposal(db_session, ProposalStatus.APPROVED, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.APPROVED, valid_plan_dict
+    )
 
     async def notion_create(_payload):
         return ("notion-page-1", "https://notion.so/notion-page-1")
@@ -187,8 +225,13 @@ async def test_notion_enabled_execution_adds_one_action_log_and_artifact_and_ret
         return None
 
     outcomes, notion_outcome = await execute_plan(
-        session=db_session, proposal=proposal, create_remote=_ok_create, search_remote=_no_op_remote,
-        notion_enabled=True, notion_create_remote=notion_create, notion_search_remote=notion_search,
+        session=db_session,
+        proposal=proposal,
+        create_remote=_ok_create,
+        search_remote=_no_op_remote,
+        notion_enabled=True,
+        notion_create_remote=notion_create,
+        notion_search_remote=notion_search,
     )
 
     assert len(outcomes) == 1  # per-task GitHub outcome list is unchanged in shape
@@ -206,7 +249,9 @@ async def test_notion_enabled_execution_adds_one_action_log_and_artifact_and_ret
 
 
 @pytest.mark.asyncio
-async def test_notion_remote_reconciliation_through_execute_plan(db_session, valid_plan_dict):
+async def test_notion_remote_reconciliation_through_execute_plan(
+    db_session, valid_plan_dict
+):
     """T016 [US2] — remote-reconciliation-through-execution test (contracts/tool-adapters.md).
 
     Complements T004's adapter-level coverage by driving the same reconciliation case through
@@ -218,17 +263,28 @@ async def test_notion_remote_reconciliation_through_execute_plan(db_session, val
     from sqlalchemy import select
     from workflows.execute_plan import execute_plan
 
-    proposal = await _make_proposal(db_session, ProposalStatus.APPROVED, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.APPROVED, valid_plan_dict
+    )
 
-    async def notion_search(_key):  # local record missing, but the page already exists in Notion
+    async def notion_search(
+        _key,
+    ):  # local record missing, but the page already exists in Notion
         return ("page-9", "https://notion.so/page-9")
 
     async def notion_create(_payload):
-        raise AssertionError("must reconcile the existing remote page, not create a duplicate")
+        raise AssertionError(
+            "must reconcile the existing remote page, not create a duplicate"
+        )
 
     outcomes, notion_outcome = await execute_plan(
-        session=db_session, proposal=proposal, create_remote=_ok_create, search_remote=_no_op_remote,
-        notion_enabled=True, notion_create_remote=notion_create, notion_search_remote=notion_search,
+        session=db_session,
+        proposal=proposal,
+        create_remote=_ok_create,
+        search_remote=_no_op_remote,
+        notion_enabled=True,
+        notion_create_remote=notion_create,
+        notion_search_remote=notion_search,
     )
 
     assert len(outcomes) == 1
@@ -255,22 +311,33 @@ async def test_notion_disabled_execution_never_calls_notion_adapter(
     from db.models import ProposalStatus
     from workflows.execute_plan import execute_plan
 
-    proposal = await _make_proposal(db_session, ProposalStatus.APPROVED, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.APPROVED, valid_plan_dict
+    )
 
     async def notion_create(_payload):
-        raise AssertionError("must not call the Notion adapter when notion_enabled is False")
+        raise AssertionError(
+            "must not call the Notion adapter when notion_enabled is False"
+        )
 
     async def notion_search(_key):
-        raise AssertionError("must not call the Notion adapter when notion_enabled is False")
+        raise AssertionError(
+            "must not call the Notion adapter when notion_enabled is False"
+        )
 
     async def jira_create(_payload):
         return ("PROJ-1", "https://example.atlassian.net/browse/PROJ-1")
 
     _outcomes, notion_outcome = await execute_plan(
-        session=db_session, proposal=proposal, target_systems=target_systems,
-        create_remote=_ok_create, search_remote=_no_op_remote,
-        jira_create_remote=jira_create, jira_search_remote=_no_op_remote,
-        notion_create_remote=notion_create, notion_search_remote=notion_search,
+        session=db_session,
+        proposal=proposal,
+        target_systems=target_systems,
+        create_remote=_ok_create,
+        search_remote=_no_op_remote,
+        jira_create_remote=jira_create,
+        jira_search_remote=_no_op_remote,
+        notion_create_remote=notion_create,
+        notion_search_remote=notion_search,
     )
 
     assert notion_outcome is None
@@ -281,9 +348,14 @@ async def test_execute_transitions_to_executed(db_session, valid_plan_dict):
     from db.models import ProposalStatus
     from workflows.execute_plan import execute_plan
 
-    proposal = await _make_proposal(db_session, ProposalStatus.APPROVED, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.APPROVED, valid_plan_dict
+    )
     await execute_plan(
-        session=db_session, proposal=proposal, create_remote=_ok_create, search_remote=_no_op_remote
+        session=db_session,
+        proposal=proposal,
+        create_remote=_ok_create,
+        search_remote=_no_op_remote,
     )
     assert proposal.status == ProposalStatus.EXECUTED
 
@@ -295,10 +367,15 @@ async def test_execution_requires_approval(db_session, valid_plan_dict):
     from workflows.execute_plan import execute_plan
 
     # a proposal that was never approved must not be executable
-    proposal = await _make_proposal(db_session, ProposalStatus.PENDING_APPROVAL, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.PENDING_APPROVAL, valid_plan_dict
+    )
     with pytest.raises(Exception):
         await execute_plan(
-            session=db_session, proposal=proposal, create_remote=_ok_create, search_remote=_no_op_remote
+            session=db_session,
+            proposal=proposal,
+            create_remote=_ok_create,
+            search_remote=_no_op_remote,
         )
     rows = (await db_session.execute(select(ActionLog))).scalars().all()
     assert rows == []  # zero external writes attempted
@@ -371,7 +448,9 @@ async def test_create_plan_with_drive_creates_zero_actionlog_or_artifact_rows(
     monkeypatch.setattr(cp.google_drive, "retrieve_context", fake_drive_retrieve)
     monkeypatch.setattr(cp, "generate_plan", fake_generate)
 
-    await cp.create_plan(event={"text": "x", "channel": "C1", "ts": "1.2"}, say=fake_say)
+    await cp.create_plan(
+        event={"text": "x", "channel": "C1", "ts": "1.2"}, say=fake_say
+    )
 
     action_rows = (await db_session.execute(select(ActionLog))).scalars().all()
     artifact_rows = (await db_session.execute(select(ExternalArtifact))).scalars().all()
@@ -402,10 +481,15 @@ async def test_execute_plan_identical_regardless_of_drive_tagged_evidence_summar
         "[drive] Project charter excerpt",
     ]
 
-    proposal = await _make_proposal(db_session, ProposalStatus.APPROVED, drive_grounded_plan)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.APPROVED, drive_grounded_plan
+    )
 
     outcomes, notion_outcome = await execute_plan(
-        session=db_session, proposal=proposal, create_remote=_ok_create, search_remote=_no_op_remote
+        session=db_session,
+        proposal=proposal,
+        create_remote=_ok_create,
+        search_remote=_no_op_remote,
     )
 
     assert len(outcomes) == 1
@@ -421,7 +505,9 @@ async def test_execute_plan_identical_regardless_of_drive_tagged_evidence_summar
 
 
 @pytest.mark.asyncio
-async def test_reject_identical_regardless_of_drive_tagged_evidence_summary(db_session, valid_plan_dict):
+async def test_reject_identical_regardless_of_drive_tagged_evidence_summary(
+    db_session, valid_plan_dict
+):
     """T017 [US3] — non-interference regression (AC-305), reject path."""
     from db.models import ActionLog, ApprovalDecision, ProposalStatus
     from sqlalchemy import select
@@ -433,7 +519,9 @@ async def test_reject_identical_regardless_of_drive_tagged_evidence_summary(db_s
         "[drive] Project charter excerpt",
     ]
 
-    proposal = await _make_proposal(db_session, ProposalStatus.PENDING_APPROVAL, drive_grounded_plan)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.PENDING_APPROVAL, drive_grounded_plan
+    )
 
     await reject_plan(session=db_session, proposal_id=str(proposal.id), user_id="U1")
 
@@ -452,7 +540,9 @@ async def test_approve_unknown_proposal_raises(db_session):
     from workflows.approve_plan import approve_plan
 
     with pytest.raises(Exception):
-        await approve_plan(session=db_session, proposal_id=str(uuid.uuid4()), user_id="U1")
+        await approve_plan(
+            session=db_session, proposal_id=str(uuid.uuid4()), user_id="U1"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -463,13 +553,17 @@ async def test_approve_unknown_proposal_raises(db_session):
 
 
 @pytest.mark.asyncio
-async def test_reject_records_decision_and_creates_no_artifacts(db_session, valid_plan_dict):
+async def test_reject_records_decision_and_creates_no_artifacts(
+    db_session, valid_plan_dict
+):
     """FR-012: reject transitions to proposal_rejected, records the rejection, writes nothing external."""
     from db.models import ActionLog, ApprovalDecision, ProposalStatus
     from sqlalchemy import select
     from workflows.approve_plan import reject_plan
 
-    proposal = await _make_proposal(db_session, ProposalStatus.PENDING_APPROVAL, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.PENDING_APPROVAL, valid_plan_dict
+    )
 
     await reject_plan(session=db_session, proposal_id=str(proposal.id), user_id="U1")
 
@@ -484,7 +578,9 @@ async def test_reject_records_decision_and_creates_no_artifacts(db_session, vali
 
 
 @pytest.mark.asyncio
-async def test_reject_creates_no_notion_artifacts_even_if_toggle_was_enabled(db_session, valid_plan_dict):
+async def test_reject_creates_no_notion_artifacts_even_if_toggle_was_enabled(
+    db_session, valid_plan_dict
+):
     """T020 [US3] — rejected-plan zero-Notion-writes test (AC-205; contracts/tool-adapters.md).
 
     The Notion toggle is a transient value carried only in the Approve button's own value
@@ -496,7 +592,9 @@ async def test_reject_creates_no_notion_artifacts_even_if_toggle_was_enabled(db_
     from sqlalchemy import select
     from workflows.approve_plan import reject_plan
 
-    proposal = await _make_proposal(db_session, ProposalStatus.PENDING_APPROVAL, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.PENDING_APPROVAL, valid_plan_dict
+    )
 
     await reject_plan(session=db_session, proposal_id=str(proposal.id), user_id="U1")
 
@@ -519,7 +617,9 @@ async def test_edit_supersedes_and_creates_no_artifacts(db_session, valid_plan_d
     from workflows.approve_plan import request_edit
     from workflows.execute_plan import ExecutionNotApprovedError, execute_plan
 
-    proposal = await _make_proposal(db_session, ProposalStatus.PENDING_APPROVAL, valid_plan_dict)
+    proposal = await _make_proposal(
+        db_session, ProposalStatus.PENDING_APPROVAL, valid_plan_dict
+    )
 
     await request_edit(session=db_session, proposal_id=str(proposal.id), user_id="U1")
 
@@ -533,14 +633,21 @@ async def test_edit_supersedes_and_creates_no_artifacts(db_session, valid_plan_d
     # (the regenerated plan is a separate pending_approval proposal produced by create_plan)
     with pytest.raises(ExecutionNotApprovedError):
         await execute_plan(
-            session=db_session, proposal=refreshed, create_remote=_ok_create, search_remote=_no_op_remote
+            session=db_session,
+            proposal=refreshed,
+            create_remote=_ok_create,
+            search_remote=_no_op_remote,
         )
     assert (await db_session.execute(select(ActionLog))).scalars().all() == []
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("locked_status", ["APPROVED", "EXECUTING", "EXECUTED", "REJECTED"])
-async def test_decision_lock_ignores_later_actions(db_session, valid_plan_dict, locked_status):
+@pytest.mark.parametrize(
+    "locked_status", ["APPROVED", "EXECUTING", "EXECUTED", "REJECTED"]
+)
+async def test_decision_lock_ignores_later_actions(
+    db_session, valid_plan_dict, locked_status
+):
     """FR-021: once a proposal has left pending_approval, further Approve/Edit/Reject are ignored
     (DecisionLockedError), change no state, and record no new decision — the first decision wins.
     Covers the mid-execution case (locked_status=EXECUTING), i.e. no edit while executing (CHK010)."""
@@ -560,7 +667,9 @@ async def test_decision_lock_ignores_later_actions(db_session, valid_plan_dict, 
     for action in (approve_plan, reject_plan, request_edit):
         with pytest.raises(DecisionLockedError) as excinfo:
             await action(session=db_session, proposal_id=pid, user_id="U1")
-        assert excinfo.value.proposal.status == status  # notice can report the current status
+        assert (
+            excinfo.value.proposal.status == status
+        )  # notice can report the current status
 
     refreshed = await db_session.get(type(proposal), proposal.id)
     assert refreshed.status == status  # unchanged
@@ -606,7 +715,9 @@ async def test_non_requester_cannot_decide_and_nothing_changes(
 
 
 @pytest.mark.asyncio
-async def test_allowlisted_approver_can_decide(monkeypatch, db_session, valid_plan_dict):
+async def test_allowlisted_approver_can_decide(
+    monkeypatch, db_session, valid_plan_dict
+):
     from app.config import settings
     from db.models import ApprovalDecision, ProposalStatus
     from sqlalchemy import select
